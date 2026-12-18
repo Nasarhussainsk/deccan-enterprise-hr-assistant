@@ -70,7 +70,7 @@ flowchart LR
   end
 
   subgraph OBS[Observability]
-    LS[LangSmith · Configured integration — end-to-end tracing not yet verified]
+   LS[LangSmith · Filtered tracing enabled for /chat · Sensitive content redacted]
     LOG[Structured application logging]
   end
 
@@ -116,7 +116,7 @@ flowchart LR
   DT --> AUD
   PT --> AUD
   ROUTES --> LOG
-  GRAPH -. optional configured tracing .-> LS
+ GRAPH -. filtered /chat tracing .-> LS
   SERVER --> PROJ
   SERVER -->|demo principal lookup| DB
   MT --> AUD
