@@ -1,0 +1,122 @@
+flowchart LR
+  subgraph Users[Users and roles]
+    EMP[Employee]
+    MGR[Manager]
+    HRA[HR Admin]
+    PAY[Payroll Admin]
+  end
+
+  subgraph UI[Streamlit frontend]
+    SHELL[Role-aware workspace and sidebar]
+    CHAT[AI HR Assistant]
+    PAGES[Profile · Handbook · Leave · Payslip · Directory · Team Reports]
+  end
+
+  subgraph API[FastAPI backend]
+    ROUTES[HTTP routes: login · profile · leave · payslip · handbook · chat]
+    ID[Identity resolution]
+  end
+
+  subgraph SEC[Authentication and security]
+    DEMO[Local demo username lookup]
+    OIDC[Optional OIDC/JWT validation interface]
+    ACL[Authorizer reads SQLite access_rules]
+    PREFLIGHT[Deterministic request preflight]
+    PROJ[Fixed projections · parameterized repository checks]
+    EV[Evidence scope validation]
+  end
+
+  subgraph GRAPH[LangGraph: five nodes]
+    C[1 · Classifier]
+    PR[2 · Policy Researcher]
+    DA[3 · Data Analyst]
+    CO[4 · Coordinator]
+    RV[5 · Response Validator]
+    C -->|policy or mixed| PR
+    C -->|data| DA
+    C -->|denied / unsupported| CO
+    PR -->|mixed request continues| DA
+    PR -->|policy only| CO
+    DA --> CO --> RV
+  end
+
+  subgraph LC[LangChain tools]
+    PT[Handbook search / exact policy lookup]
+    DT[Read-only HR tools: profile · leave · payslip · directory · reports]
+  end
+
+  subgraph RAG[Handbook RAG]
+    ING[PDF parser · page/policy/tier metadata]
+    TIER[Authorized-tier filtering]
+    VEC[(Persistent Chroma collection)]
+  end
+
+  subgraph DATA[Data storage]
+    DB[(SQLite: users_roles · employees · HR tables · access_rules · handbook metadata)]
+    AUD[(SQLite audit_log; separate audit write path)]
+    PDF[(Source handbook PDF)]
+  end
+
+  subgraph MCP[MCP integration · on-demand stdio]
+    CLIENT[MCP client: initialize · discover · call]
+    SERVER[MCP FastMCP server subprocess]
+    MT[own_leave_balance · own_latest_payslip]
+    CLIENT -->|stdio subprocess| SERVER --> MT
+  end
+
+  subgraph AI[External AI services]
+    EMB[OpenAI embeddings]
+    LLM[OpenAI chat model]
+  end
+
+  subgraph OBS[Observability]
+    LS[LangSmith · Configured integration — end-to-end tracing not yet verified]
+    LOG[Structured application logging]
+  end
+
+  EMP --> SHELL
+  MGR --> SHELL
+  HRA --> SHELL
+  PAY --> SHELL
+  SHELL --> CHAT
+  SHELL --> PAGES
+  CHAT -->|question + session token| ROUTES
+  PAGES -->|authenticated HTTP requests| ROUTES
+  ROUTES --> ID
+  ID --> DEMO
+  ID --> OIDC
+  DEMO -->|active username mapping| DB
+  OIDC -->|verified subject mapping| DB
+  ID -->|trusted Identity| PREFLIGHT
+  PREFLIGHT -->|deny / unsupported| CO
+  PREFLIGHT --> C
+  PREFLIGHT --> ACL
+  ACL --> DB
+  C -->|route after deterministic checks| PR
+  C --> DA
+  PR --> PT
+  DA --> DT
+  PT --> TIER
+  ACL --> TIER
+  TIER -->|authorized tier filter before vector retrieval| VEC
+  ING -->|chunks and metadata| VEC
+  PDF --> ING
+  ING --> EMB
+  EMB --> VEC
+  DT --> PROJ
+  PROJ --> DB
+  DB -->|authorized result rows| EV
+  VEC -->|authorized handbook chunks| EV
+  EV -->|validated evidence and scope| CO
+  CO -->|bounded grounded context| LLM
+  LLM --> CO
+  RV -->|validated answer and citations| ROUTES
+  ROUTES -->|HTTP response| SHELL
+  ID --> AUD
+  DT --> AUD
+  PT --> AUD
+  ROUTES --> LOG
+  GRAPH -. optional configured tracing .-> LS
+  SERVER --> PROJ
+  SERVER -->|demo principal lookup| DB
+  MT --> AUD

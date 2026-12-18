@@ -1,0 +1,19 @@
+services:
+  api:
+    build: .
+    env_file: .env
+    command: uvicorn hr_assistant.main:app --host 0.0.0.0 --port 8000
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["./data:/app/data"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  frontend:
+    build: .
+    command: streamlit run src/hr_assistant/frontend.py --server.address 0.0.0.0 --server.port 8501
+    ports: ["127.0.0.1:8501:8501"]
+    depends_on:
+      api: { condition: service_healthy }
+    environment: { API_URL: "http://api:8000" }
